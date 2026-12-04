@@ -509,6 +509,14 @@ gaekseok.com 은 AWS Lightsail 인스턴스(Ubuntu, 메모리 2GB) 한 대에서
 Docker 없이 jar 를 systemd 로 직접 실행하고, 환경변수는 서버의 환경 파일에 둔다.
 운영 서버에는 Redis 를 두지 않아 `DISTRIBUTED` 전략은 쓸 수 없다. 5전략 비교는 테스트에서 `embedded-redis` 로 수행한다.
 
+메모리 설정은 세 군데에 나뉘어 있다. 하나를 바꾸면 나머지도 같이 본다(아래 「운영에서 겪은 문제」).
+
+| 위치 | 값 | 이유 |
+|---|---|---|
+| 환경 파일의 `JAVA_TOOL_OPTIONS` | `-Xmx320m -XX:MaxMetaspaceSize=192m -XX:+UseSerialGC` 등 | 힙·Metaspace 상한 |
+| drop-in `gaeseok.service.d/memory.conf` | `MemoryMax=900M` | 앱 전체(힙 밖 포함) 상한. JVM 상한과 같이 움직인다 |
+| drop-in `gaeseok.service.d/native-memory.conf` | `MALLOC_ARENA_MAX=2`, `-XX:NativeMemoryTracking=summary` | glibc 할당 영역 단편화로 힙 밖 메모리가 매일 쌓이던 것을 막고, 힙 밖 사용량을 `jcmd <pid> VM.native_memory summary` 로 볼 수 있게 한다 |
+
 ### 배포 (GitHub Actions)
 
 GitHub 의 Actions → **Deploy** → **Run workflow** 를 `master` 로 실행한다. 머지만으로는 배포되지 않는다.
@@ -584,6 +592,7 @@ docker compose up --build
 | 힙 상한을 그대로 두고 Metaspace 만 올리면 cgroup(`MemoryMax=700M`)을 넘겨 이번엔 커널 OOM 킬러가 죽인다. `OOMScoreAdjust=500` 이라 이 앱이 1순위 표적이고 재시작 루프에 빠진다 | `MemoryMax` 를 900M 로 함께 올렸다(drop-in `gaeseok.service.d/memory.conf`, 지우고 `daemon-reload` 하면 원복). **JVM 상한과 컨테이너/cgroup 상한은 항상 같이 움직여야 한다** — 한쪽만 올리면 죽는 주체가 JVM 에서 커널로 바뀔 뿐이다 |
 | 재시작 후 로그 점검에서 `grep OutOfMemoryError` 가 1건을 잡아 재발로 오인할 뻔했다 | JVM 이 기동 시 출력하는 `Picked up JAVA_TOOL_OPTIONS: ... -XX:+ExitOnOutOfMemoryError` 줄이 걸린 것. 실제 발생은 `java.lang.OutOfMemoryError` 로 검사해야 한다. 마찬가지로 `grep Exception` 은 `ExceptionTranslationFilter` 같은 정상 INFO 로그를 잡는다 |
 | 저장된 KOPIS 원문으로 회차를 다시 만드는 첫 실행에서 30건 중 국립발레단 공연 1건만 `StackOverflowError` 로 건너뛰었다. 회차당 좌석이 1,500석이었고, 좌석을 지우던 `deleteAllInBatch(좌석 목록)` 이 **좌석 수만큼 `id = ? or id = ? ...` 를 이어 붙인 쿼리**를 만들어 쿼리 해석이 스택을 넘겼다. 같은 1,500석 테스트가 로컬에서는 통과했는데, 운영 JVM 은 `-Xss512k` 로 스레드 스택이 기본값(1MB)의 절반이었다. | 좌석을 잠그고 모두 비어 있는지 확인한 뒤 `delete from Seat s where s.schedule.id = :id` 한 번으로 지우도록 바꿨다. 테스트 JVM 도 운영과 같은 `-Xss512k` 로 돌려, 수정 전 코드가 1,500석 테스트에서 실제로 실패하는 것을 확인했다. |
+| 힙은 320MB 중 절반 남짓인데 앱 프로세스 메모리(rss)가 재시작 뒤 날마다 바닥부터 올랐다 — 일자별 고점 705 → 734 → 748 → 810 → 834MB. 오류도 재시작도 없어서 겉으로는 멀쩡했지만, cgroup `memory.events` 를 보니 **`MemoryMax=900M` 상한에 나흘 동안 1,286번 닿았고** 그때마다 커널이 앱 메모리를 스왑으로 밀어내 버티고 있었다(`oom_kill` 0). 스왑이 늘던 이유가 이것이었다 | 힙 밖을 `pmap` 으로 보니 64MB 안팎 익명 영역 17개(약 381MB) — glibc 가 스레드마다 할당 영역(arena)을 따로 잡고 조각난 채 돌려주지 않는 전형적인 모양이었다. `MALLOC_ARENA_MAX=2` 로 영역 수를 묶고, 다음에 원인을 가를 수 있게 NMT(`NativeMemoryTracking=summary`)를 같이 켰다(drop-in `native-memory.conf`, 지우고 `daemon-reload` 하면 원복). 4일 관찰 결과 하루 최저 350~484MB, 고점 586~726MB(약 120MB 낮아지고 마지막 이틀은 평탄), 상한 닿은 횟수 4.5일 184번(약 85% 감소). **`systemctl status` 와 오류 로그만으로는 "상한에 눌려 스왑으로 버티는" 상태가 안 보인다** — cgroup 의 `memory.events` 의 `max` 값을 봐야 한다. 새벽 배치 고점(700MB대)과 앱 스왑(약 280MB)은 남아 있어 9번에 계속 둔다 |
 
 ---
 
@@ -615,14 +624,14 @@ docker compose up --build
 ## 9. 남은 작업
 
 - [ ] 가입 이메일 검증 — 지금은 가입 시 이메일을 확인하지 않는다. 오타가 나면 **비밀번호 재설정도 예매 확인 메일도 영영 못 받고**, 남의 주소를 넣는 것도 막지 못한다. 소셜 계정은 이메일 자체가 없을 수 있어(`Member.email` nullable) 별도 수집 단계도 같이 필요하다. **전제: 운영 SMTP 설정** — 비밀번호 재설정·예매 확정 메일 기능은 배포돼 있지만 SMTP 자격증명이 없어 실제로는 발송되지 않는다
-- [ ] 운영 서버 메모리 — 재생성·보충 배치와 무관하게 서버 전체 메모리가 빠듯해 스왑이 1GB 안팎까지 쓰이고, 스왑 대기로 Full GC 가 4~13초 걸린 적이 있다(CPU 시간은 1초 미만). 힙 크기 조정, 같은 서버의 다른 서비스 정리, 인스턴스 증설 중에서 고른다
+- [ ] 운영 서버 메모리 — 서버 전체 메모리가 빠듯해 스왑이 1GB 안팎까지 쓰이고, 스왑 대기로 Full GC 가 4~13초 걸린 적이 있다(CPU 시간은 1초 미만). 힙 밖 메모리가 날마다 쌓이던 건 2026-11-30 `MALLOC_ARENA_MAX=2` 로 멈췄다(7번 「운영에서 겪은 문제」). 남은 것은 새벽 배치 때 고점(700MB대)과 앱 스왑(약 280MB). **다시 볼 조건:** 하루 고점이 다시 800MB 를 넘거나 상한(`MemoryMax=900M`) 닿는 횟수가 하루 100번을 넘을 때. **후보:** 배치가 한 번에 쥐는 양 줄이기, jemalloc, 같은 서버의 다른 서비스 정리, 인스턴스 증설 — NMT 로 늘어나는 항목을 먼저 본다
 - [ ] `seat` 테이블 디스크 회수 — **2026-11-20 검토 결과 보류.** 지난 회차 좌석 891만 행을 한꺼번에 지운 자리라 `seat.ibd` 2.16GB 중 약 1GB 가 비어 있다(실사용 1,155MB, 546만 행). 지금은 매일 지우는 양과 새로 만드는 양이 비슷해 파일이 더 커지지 않는다. 회수해도 얻는 건 디스크 1GB(사용률 29% → 27%)뿐이고 메모리 이득은 없다 — 빈 페이지는 처음부터 버퍼 풀에 올라오지 않는다. 반면 MariaDB 10.11 의 `OPTIMIZE` 는 테이블 전체 재작성이라 ① 버퍼 풀 128MB·스왑 사용 중인 서버에서 수 분~십수 분 입출력 부하가 걸리고 ② 시작·끝에 잡는 메타데이터 잠금이 열린 트랜잭션 뒤에서 기다리는 동안 좌석 조회·선점이 줄줄이 멈추며(서버 `lock_wait_timeout` 이 86,400초다) ③ 새벽 배치의 좌석 정리와 겹치면 온라인 변경 로그(128MB)를 넘겨 실패할 수 있다. **다시 볼 조건:** 디스크 사용률 70% 이상, 또는 백업 크기가 문제가 될 때. **할 때의 절차:** 같은 서버의 별도 DB 에 복사본을 만들어 소요 시간·부하를 먼저 재고, 새벽 배치(04:00)·자동 업데이트(05:30)를 피해 결제 대기 예매가 0건일 때 `SET SESSION lock_wait_timeout=10; ALTER TABLE seat FORCE, ALGORITHM=INPLACE, LOCK=NONE;` 로 돌린다 — 잠금을 못 잡거나 온라인으로 안 되면 기다리지 않고 바로 실패한다
 - [ ] DB 백업 서버 밖 사본 — **2026-11-23 검토 결과 보류.** 매일 05:00 덤프와 복구 리허설(98초)까지 끝났지만 덤프가 같은 서버 디스크에만 있어, 인스턴스 삭제·계정 문제·침해처럼 서버를 통째로 잃으면 함께 사라진다. 지금은 잃어서 곤란한 데이터가 없다 — 회원·예매는 테스트 데이터뿐이고, 공연·회차·좌석은 공공데이터에서 다시 수집하면 된다. 디스크 고장 자체는 Lightsail 쪽에서 복제로 막고, 더 흔한 사고(잘못된 DB 수정·데이터 손상)는 서버 안 덤프로 되돌린다. **다시 볼 조건:** 실제 사용자가 생겨 예매·결제 기록이 진짜가 될 때. **할 때:** Lightsail 자동 스냅숏(하루 한 번, 7일 보관, 백업·배치와 겹치지 않는 06:00 무렵)을 켠다 — 예상 비용은 월 1~2달러
 - [ ] 공연 비교 후속 — 카드 목록에서 바로 비교함에 담는 진입점, 예매 후 「개인 일정에 추가」(캘린더 `.ics`)
 
 ### 완료한 작업
 
-항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 154건).
+항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 155건).
 
 <details><summary><b>예매·동시성</b> (10)</summary>
 
@@ -806,7 +815,7 @@ docker compose up --build
 
 </details>
 
-<details><summary><b>운영·인프라</b> (12)</summary>
+<details><summary><b>운영·인프라</b> (13)</summary>
 
 - 관리자 대시보드 (`selectDailySales` + Chart.js, ROLE_ADMIN 전용)
 - GitHub Actions CI (push/PR 시 빌드 + `ReservationConcurrencyTest` 포함 전체 테스트 자동 실행)
@@ -820,5 +829,6 @@ docker compose up --build
 - 지난 회차 좌석 정리
 - 운영 DB 정기 백업
 - DB 백업 복구 리허설
+- 힙 밖 메모리 증가 대응 (`MALLOC_ARENA_MAX`)
 
 </details>
