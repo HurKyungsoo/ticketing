@@ -24,4 +24,9 @@ public interface SavedSearchRepository extends JpaRepository<SavedSearch, Long> 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from SavedSearch s where s.id = :id and s.memberId = :memberId")
     int deleteByIdAndMemberId(@Param("id") Long id, @Param("memberId") Long memberId);
+
+    /** 회원을 지울 때 함께 지운다({@link com.portfolio.ticket.service.MemberRemover}). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from SavedSearch x where x.memberId = :memberId")
+    int deleteAllByMemberId(@Param("memberId") Long memberId);
 }

@@ -613,6 +613,9 @@ docker compose up --build
 | POST | `/api/reservations/{no}/cancel` | 취소 + 환불액 계산 (결제완료 건은 토스 취소 API 호출) |
 | GET | `/mypage/reservations` | 마이페이지 예매 내역 (본인 예매만, 상태별 결제/취소 액션) |
 | GET | `/admin/dashboard?from=&to=` | 관리자 대시보드 (ROLE_ADMIN) - 수집 상태 / 예매 흐름 / 가입 추이 / 테스트 결제 집계 |
+| GET | `/admin/members?q=&page=` | 회원 목록 (ROLE_ADMIN). 이메일은 가려서 보인다 |
+| GET | `/admin/members/{id}` | 회원 상세 - 예매 내역과 남긴 기록 수 |
+| POST | `/admin/members/{id}/delete` | 회원과 저장된 정보 전부 삭제 (`confirmed=true` 필요) |
 | POST | `/api/admin/sync` | 공공데이터 수동 수집. 소스별(`standard`/`culture`) 수신/신규/스킵 건수와 성공 여부를 분리해서 반환 |
 | POST | `/api/admin/performances/purge` | 공연이 아닌 항목(모집 공고) 제거. 멱등이고 예매가 있는 항목은 남긴다 |
 | POST | `/api/admin/performances/dedupe` | 다른 소스로 따로 들어온 같은 공연 합치기. 멱등이고 예매가 있는 항목은 남긴다 |
@@ -632,7 +635,7 @@ docker compose up --build
 
 ### 완료한 작업
 
-항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 157건).
+항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 158건).
 
 <details><summary><b>예매·동시성</b> (10)</summary>
 
@@ -817,7 +820,7 @@ docker compose up --build
 
 </details>
 
-<details><summary><b>운영·인프라</b> (14)</summary>
+<details><summary><b>운영·인프라</b> (15)</summary>
 
 - 관리자 대시보드 (`selectDailySales` + Chart.js, ROLE_ADMIN 전용)
 - GitHub Actions CI (push/PR 시 빌드 + `ReservationConcurrencyTest` 포함 전체 테스트 자동 실행)
@@ -833,5 +836,6 @@ docker compose up --build
 - DB 백업 복구 리허설
 - 힙 밖 메모리 증가 대응 (`MALLOC_ARENA_MAX`)
 - 관리자 대시보드에 예매 흐름·가입 추이·수집 상태 추가
+- 관리자 회원 목록·상세·삭제
 
 </details>

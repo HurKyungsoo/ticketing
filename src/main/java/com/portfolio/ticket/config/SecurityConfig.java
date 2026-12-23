@@ -12,6 +12,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.authentication.www.BasicAuthenticationEntryPoint;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -27,6 +28,7 @@ public class SecurityConfig {
     /** 정의는 {@link RequestCacheConfig} 에 있다 — 여기 두면 핸들러와 순환 참조가 된다. */
     private final RequestCache requestCache;
     private final NotFoundAwareAuthenticationEntryPoint authenticationEntryPoint;
+    private final SessionRegistry sessionRegistry;
 
     /**
      * 관리자 API 전용 체인. 브라우저 폼 로그인이 아니라 HTTP Basic 을 쓴다.
@@ -108,6 +110,10 @@ public class SecurityConfig {
             )
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
+                // 동시 로그인은 제한하지 않는다(-1). 관리자가 회원을 지울 때 그 회원의 로그인을 끊으려고 등록만 한다.
+                .maximumSessions(-1)
+                .sessionRegistry(sessionRegistry)
+                .expiredUrl("/login")
             )
             // 저장하는 쪽과 읽는 쪽(PostLoginRedirectHandler)이 같은 인스턴스를 쓰게 한다.
             .requestCache(cache -> cache.requestCache(requestCache))

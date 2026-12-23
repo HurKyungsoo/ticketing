@@ -40,4 +40,9 @@ public interface RestockSubscriptionRepository extends JpaRepository<RestockSubs
     int deleteByScheduleId(@Param("scheduleId") Long scheduleId);
 
     boolean existsByScheduleId(Long scheduleId);
+
+    /** 회원을 지울 때 함께 지운다({@link com.portfolio.ticket.service.MemberRemover}). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from RestockSubscription x where x.memberId = :memberId")
+    int deleteAllByMemberId(@Param("memberId") Long memberId);
 }

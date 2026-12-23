@@ -4,6 +4,7 @@ import com.portfolio.ticket.domain.Reservation;
 import com.portfolio.ticket.domain.ReservationStatus;
 import com.portfolio.ticket.domain.Seat;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -83,4 +84,17 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     boolean existsByPerformanceId(@Param("performanceId") Long performanceId);
 
     boolean existsByScheduleId(Long scheduleId);
+
+    /** 회원을 지울 때 함께 지운다({@link com.portfolio.ticket.service.MemberRemover}). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from Reservation x where x.memberId = :memberId")
+    int deleteAllByMemberId(@Param("memberId") Long memberId);
+
+    /** 관리자 회원 상세용. 마이페이지와 달리 회원이 목록에서 감춘 예매도 보인다. */
+    @Query("select r from Reservation r " +
+            "join fetch r.schedule sc " +
+            "join fetch sc.performance " +
+            "where r.memberId = :memberId " +
+            "order by r.createdAt desc")
+    List<Reservation> findAllWithScheduleByMemberId(@Param("memberId") Long memberId);
 }

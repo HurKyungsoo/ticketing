@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>회원 상세</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <th:block th:replace="~{fragment/head :: favicons}"></th:block>
+</head>
+<body>
+<aside th:replace="~{fragment/demonotice :: banner}"></aside>
+<div class="wrap">
+    <header th:replace="~{fragment/header :: masthead(tag='회원 관리', showAuthNav=true)}"></header>
+    <nav th:replace="~{fragment/admintabs :: tabs('members')}"></nav>
+
+    <p class="autherror" role="alert" th:if="${deleteError != null}" th:text="${deleteError}">삭제하지 못했습니다.</p>
+
+    <h2 class="dashtitle" th:text="${member.id} + '번 회원'">30번 회원</h2>
+    <dl class="memberinfo">
+        <div><dt>가입 방식</dt>
+            <dd th:switch="${member.authProvider.name()}">
+                <th:block th:case="'KAKAO'">카카오</th:block>
+                <th:block th:case="'NAVER'">네이버</th:block>
+                <th:block th:case="*">일반</th:block>
+            </dd></div>
+        <div th:if="${member.loginId != null}"><dt>아이디</dt><dd th:text="${member.loginId}">user</dd></div>
+        <div><dt>닉네임</dt><dd th:text="${member.nickname}">닉네임</dd></div>
+        <div><dt>이메일</dt><dd th:text="${member.email ?: '없음'}">air***@naver.com</dd></div>
+        <div><dt>가입일</dt><dd th:text="${#temporals.format(member.createdAt, 'yyyy.MM.dd HH:mm')}">2026.12.22 21:51</dd></div>
+        <div><dt>그 밖의 기록</dt>
+            <dd th:text="'찜 ' + ${member.wishlists} + ' · 관람평 ' + ${member.reviews} + ' · 저장한 검색 '
+                         + ${member.savedSearches} + ' · 알림 ' + ${member.notifications}">찜 0 · 관람평 0</dd></div>
+    </dl>
+
+    <h2 class="dashtitle" th:text="'예매 ' + ${member.reservations.size()} + '건'">예매 2건</h2>
+    <div class="admintable-wrap" th:if="${!member.reservations.isEmpty()}">
+        <table class="admintable">
+            <thead>
+            <tr>
+                <th scope="col">예매 시각</th><th scope="col">공연</th><th scope="col">회차</th>
+                <th scope="col">좌석</th><th scope="col" class="num">금액</th><th scope="col">상태</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${member.reservations}">
+                <td th:text="${#temporals.format(r.createdAt, 'yyyy.MM.dd HH:mm')}">2026.12.22 21:55</td>
+                <td class="wide"><a th:href="@{/performances/{id}(id=${r.schedule.performance.id})}"
+                       th:text="${r.schedule.performance.title}">공연</a></td>
+                <td th:text="${#temporals.format(r.schedule.showAt, 'yyyy.MM.dd HH:mm')}">2027.01.03 19:00</td>
+                <td class="wide" th:text="${r.seatSummary ?: '-'}">1층 1열 1번 VIP</td>
+                <td class="num" th:text="${#numbers.formatInteger(r.amount,0,'COMMA')} + '원'">40,000원</td>
+                <td><span class="badge" th:classappend="'badge-' + ${r.status}" th:switch="${r.status.name()}">
+                    <th:block th:case="'PENDING'">결제 대기</th:block>
+                    <th:block th:case="'CONFIRMED'">예매 확정</th:block>
+                    <th:block th:case="'CANCELED'">취소됨</th:block>
+                    <th:block th:case="'EXPIRED'">선점 만료</th:block>
+                </span></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="dashempty" th:if="${member.reservations.isEmpty()}">예매한 적이 없습니다.</p>
+
+    <section class="memberdelete" aria-labelledby="deleteTitle">
+        <h2 id="deleteTitle" class="dashtitle">회원 삭제</h2>
+        <p>계정과 예매·찜·관람평·알림 등 저장된 정보를 모두 지웁니다. 확정된 좌석은 다시 예매할 수 있게 풀립니다. 되돌릴 수 없습니다.</p>
+        <p>삭제 요청을 받았다면 가입 이메일의 주인이 보낸 요청인지 먼저 확인하세요.</p>
+        <form method="post" th:action="@{/admin/members/{id}/delete(id=${member.id})}">
+            <label><input type="checkbox" name="confirmed" value="true" required>
+                <span th:text="${member.id} + '번 회원을 삭제합니다.'">30번 회원을 삭제합니다.</span></label>
+            <button type="submit">회원 삭제</button>
+        </form>
+    </section>
+</div>
+<footer th:replace="~{fragment/site :: footer}"></footer>
+</body>
+</html>
