@@ -232,6 +232,53 @@
                 <p class="description" th:text="${performance.description}">설명</p>
             </th:block>
 
+            <!--/* 소개 이미지는 길어서 접어 두고 버튼으로 펼친다. 그대로 두면 회차 선택이 한참 밀린다.
+                   접힌 부분의 이미지는 lazy 라 펼치기 전에는 받지 않는다. */-->
+            <th:block th:if="${!performance.introImages().isEmpty()}">
+                <div id="intro">
+                    <h3 class="detail-heading">작품 소개</h3>
+                    <div class="introimages is-folded" id="introImages">
+                        <img th:each="url, iter : ${performance.introImages()}" th:src="${url}"
+                             th:alt="|${performance.title} 소개 이미지 ${iter.count}|"
+                             loading="lazy" referrerpolicy="no-referrer">
+                    </div>
+                    <button type="button" class="intromore" id="introMore"
+                            aria-controls="introImages" aria-expanded="false">작품 소개 더보기</button>
+                </div>
+                <script>
+                    (function () {
+                        var section = document.getElementById('intro');
+                        var box = document.getElementById('introImages');
+                        var more = document.getElementById('introMore');
+
+                        // 못 불러온 이미지는 지우고, 하나도 안 남으면 제목까지 감춘다.
+                        function drop(img) {
+                            img.remove();
+                            if (!box.querySelector('img')) section.hidden = true;
+                        }
+                        // 접을 만큼 길지 않으면 버튼 없이 다 보여 준다.
+                        function unfoldIfShort() {
+                            var loaded = Array.prototype.every.call(box.querySelectorAll('img'), function (i) { return i.complete; });
+                            if (loaded && box.scrollHeight <= box.clientHeight + 1) {
+                                box.classList.remove('is-folded');
+                                more.hidden = true;
+                            }
+                        }
+                        box.querySelectorAll('img').forEach(function (img) {
+                            img.addEventListener('load', unfoldIfShort);
+                            img.addEventListener('error', function () { drop(img); });
+                        });
+
+                        more.addEventListener('click', function () {
+                            var folded = box.classList.toggle('is-folded');
+                            more.setAttribute('aria-expanded', String(!folded));
+                            more.textContent = folded ? '작품 소개 더보기' : '작품 소개 접기';
+                            if (folded) section.scrollIntoView({block: 'start'});
+                        });
+                    })();
+                </script>
+            </th:block>
+
             <!-- 요약 카드의 "회차 선택하기" 가 여기로 온다. scroll-margin-top 은 CSS 에서 준다. -->
             <h3 class="detail-heading" id="schedule-pick"
                 th:text="${performance.freeAdmission} ? '공연 일정' : '회차 선택'">회차 선택</h3>

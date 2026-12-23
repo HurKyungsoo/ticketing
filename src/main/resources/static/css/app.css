@@ -6261,3 +6261,17 @@ body.page-detail .free-notice a { text-decoration: underline; text-underline-off
 .demo-notice a:focus-visible,
 .demo-notice-close:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
 .authnotice-demo { word-break: keep-all; }
+
+/* 공연 상세 「작품 소개」 — 긴 소개 이미지를 접어 둔다 */
+#intro { margin: 0 0 44px; scroll-margin-top: 96px; }
+.introimages img { display: block; width: 100%; height: auto; margin: 0 auto; }
+.introimages.is-folded {
+  max-height: 420px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(#000 75%, transparent);
+  mask-image: linear-gradient(#000 75%, transparent);
+}
+.intromore {
+  width: 100%; margin-top: 12px; padding: 13px;
+  border: 1px solid rgba(17, 18, 20, .15); border-radius: 999px;
+  background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}

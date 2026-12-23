@@ -635,7 +635,7 @@ docker compose up --build
 
 ### 완료한 작업
 
-항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 158건).
+항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 159건).
 
 <details><summary><b>예매·동시성</b> (10)</summary>
 
@@ -745,7 +745,7 @@ docker compose up --build
 
 </details>
 
-<details><summary><b>공연 상세</b> (7)</summary>
+<details><summary><b>공연 상세</b> (8)</summary>
 
 - 공연 상세 개선
 - 공연 상세 좌측 요약 카드
@@ -754,6 +754,7 @@ docker compose up --build
 - 공연 상세 공유하기
 - 공연 상세 모바일 예매 진입점
 - 공연 상세에 실제 예매처 링크
+- 공연 상세 작품 소개 이미지
 
 </details>
 

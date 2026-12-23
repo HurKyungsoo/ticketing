@@ -30,6 +30,15 @@ public interface PerformanceRepository extends JpaRepository<Performance, Long> 
     List<Performance> findDetailBackfillTargets(@Param("sourceType") SourceType sourceType,
                                                 @Param("today") LocalDate today, Pageable pageable);
 
+    /** 소개 이미지를 아직 확인하지 않은 상영 중 공연. 가까운 공연부터 채운다. */
+    @Query("""
+            select p from Performance p
+            where p.sourceType = :sourceType and p.endDate >= :today and p.introImageUrls is null
+            order by p.startDate asc, p.id asc
+            """)
+    List<Performance> findIntroImageTargets(@Param("sourceType") SourceType sourceType,
+                                            @Param("today") LocalDate today, Pageable pageable);
+
     /** 가격 원문이 있는 공연. 기준가를 원문으로 다시 계산할 때 쓴다. */
     List<Performance> findByPriceGuidanceIsNotNull();
 

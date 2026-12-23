@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * 수집 때 상세를 놓친 KOPIS 공연을 하루 정해진 양만큼 다시 받아 채운다.
@@ -32,19 +33,47 @@ public class KopisDetailBackfill {
         int applied = 0;
         for (ExternalPerformance target : targets) {
             try {
-                Optional<ExternalPerformance> detailed = kopisClient.fetchDetail(target);
-                if (detailed.isEmpty()) continue;
-                backfillService.apply(detailed.get());
-                applied++;
+                if (fill(target, backfillService::apply)) applied++;
             } catch (KopisFetchException e) {
                 log.warn("[KOPIS 상세 보충] 차단이 풀리지 않아 오늘은 여기서 멈춥니다. 반영 {}건", applied);
-                break;
-            } catch (Exception e) {
-                // 한 건 때문에 나머지를 버리지 않는다 (CLAUDE.md 외부 API 규칙).
-                log.warn("[KOPIS 상세 보충] 건너뜀. externalId={}, msg={}", target.getExternalId(), e.getMessage());
+                return applied;
             }
         }
         log.info("[KOPIS 상세 보충] 대상 {}건, 반영 {}건", targets.size(), applied);
+
+        // 남은 하루치는 소개 이미지만 없는 공연에 쓴다.
+        return applied + fillIntroImages(limit - targets.size());
+    }
+
+    private int fillIntroImages(int limit) {
+        if (limit <= 0) return 0;
+
+        List<ExternalPerformance> targets = backfillService.findIntroImageTargets(limit);
+        int applied = 0;
+        for (ExternalPerformance target : targets) {
+            try {
+                if (fill(target, backfillService::applyIntroImages)) applied++;
+            } catch (KopisFetchException e) {
+                log.warn("[KOPIS 소개 이미지] 차단이 풀리지 않아 오늘은 여기서 멈춥니다. 반영 {}건", applied);
+                return applied;
+            }
+        }
+        log.info("[KOPIS 소개 이미지] 대상 {}건, 반영 {}건", targets.size(), applied);
         return applied;
+    }
+
+    /** @return 상세를 받아 반영했으면 true */
+    private boolean fill(ExternalPerformance target, Consumer<ExternalPerformance> apply) {
+        try {
+            Optional<ExternalPerformance> detailed = kopisClient.fetchDetail(target);
+            detailed.ifPresent(apply);
+            return detailed.isPresent();
+        } catch (KopisFetchException e) {
+            throw e;
+        } catch (Exception e) {
+            // 한 건 때문에 나머지를 버리지 않는다 (CLAUDE.md 외부 API 규칙).
+            log.warn("[KOPIS 상세 보충] 건너뜀. externalId={}, msg={}", target.getExternalId(), e.getMessage());
+            return false;
+        }
     }
 }

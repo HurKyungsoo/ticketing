@@ -122,6 +122,15 @@ public class Performance {
     /** 회차·좌석을 원문으로 다시 만든 날. 한 번 만든 공연을 매일 다시 고르지 않으려고 남긴다. */
     private LocalDate schedulesRebuiltOn;
 
+    private static final int INTRO_IMAGES_MAX_LENGTH = 4000;
+
+    /**
+     * KOPIS 상세(styurls)의 소개 이미지 주소. 한 줄에 하나씩 둔다.
+     * null 은 아직 확인하지 않은 것, 빈 문자열은 확인했는데 이미지가 없는 것이다 — 상세 보충이 이 둘을 구분한다.
+     */
+    @Column(name = "intro_image_urls", length = INTRO_IMAGES_MAX_LENGTH)
+    private String introImageUrls;
+
     /** 관람료 원문에 적힌 금액. 하나라도 있으면 유료 공연이다 ("어린이 무료, 일반 10,000원"). */
     private static final Pattern PAID_AMOUNT = Pattern.compile("\\d[\\d,]*\\s*원");
 
@@ -220,6 +229,32 @@ public class Performance {
 
     public void markSchedulesRebuilt(LocalDate rebuiltOn) {
         this.schedulesRebuiltOn = rebuiltOn;
+    }
+
+    /** 상세를 못 읽어 값이 없으면(null) 받아 둔 주소를 그대로 둔다. 컬럼을 넘는 주소는 통째로 버린다. */
+    public void updateIntroImages(List<String> urls) {
+        if (urls == null) return;
+        StringBuilder joined = new StringBuilder();
+        for (String url : urls) {
+            int separator = joined.length() == 0 ? 0 : 1;
+            if (joined.length() + separator + url.length() > INTRO_IMAGES_MAX_LENGTH) break;
+            if (separator == 1) joined.append('\n');
+            joined.append(url);
+        }
+        this.introImageUrls = joined.toString();
+    }
+
+    /** 상세를 받아 봤는데 소개 이미지를 못 얻은 경우. 같은 공연을 매일 다시 고르지 않게 표시만 한다. */
+    public void markIntroImagesChecked() {
+        if (this.introImageUrls == null) this.introImageUrls = "";
+    }
+
+    /** 화면용 주소 목록. 원본이 http 로 주기 때문에 https 로 바꿔야 브라우저가 막지 않는다. */
+    public List<String> introImages() {
+        if (introImageUrls == null || introImageUrls.isEmpty()) return List.of();
+        return introImageUrls.lines()
+                .map(url -> url.startsWith("http://") ? "https://" + url.substring("http://".length()) : url)
+                .toList();
     }
 
     private static final int GUIDANCE_MAX_LENGTH = 2000;

@@ -315,6 +315,7 @@ public class KopisPerformanceClient {
                     .showTimeGuidance(parser.text(item, "dtguidance"))
                     .priceGuidance(pcsGuidance)
                     .bookingLinks(parseRelates(item))
+                    .introImageUrls(parseIntroImages(item))
                     .build();
         } catch (Exception e) {
             log.debug("KOPIS 상세 파싱 실패, 목록 정보만 사용. mt20id={}, msg={}", basic.getExternalId(), e.getMessage());
@@ -428,6 +429,21 @@ public class KopisPerformanceClient {
             }
         }
         return result;
+    }
+
+    /**
+     * 상세 응답의 styurls(소개 이미지). relate 처럼 하나면 단일 값, 여럿이면 배열로 온다.
+     * 화면이 이 주소를 그대로 불러오므로 KOPIS 호스트가 아닌 것은 버린다.
+     */
+    private List<String> parseIntroImages(JsonNode item) {
+        JsonNode urls = item.path("styurls").path("styurl");
+        if (urls.isMissingNode()) return List.of();
+
+        List<JsonNode> nodes = urls.isArray() ? toList(urls) : List.of(urls);
+        return nodes.stream()
+                .map(node -> node.asText().trim())
+                .filter(url -> url.matches("https?://(www\\.)?kopis\\.or\\.kr/\\S+"))
+                .toList();
     }
 
     /** 컬럼 길이(500)를 넘는 prfcast(캐스팅 교체가 잦은 공연은 매우 길 수 있음)를 안전하게 자른다. */
