@@ -42,6 +42,8 @@ public class ExternalPerformance {
     private String ageLimit;
     private String runningTime;
     private String castMembers;
+    /** KOPIS 상세(styurls) 전용. null 이면 상세를 읽지 못한 것이고, 빈 목록이면 이미지가 없는 것이다. */
+    private List<String> introImageUrls;
     private Integer totalSeatCount;
     private Integer basePrice;
 

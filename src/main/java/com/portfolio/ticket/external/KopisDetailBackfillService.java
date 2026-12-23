@@ -49,7 +49,28 @@ public class KopisDetailBackfillService {
                     detailed.getSourceType(), categoryResolver.resolve(detailed.getGenre()),
                     detailed.getRegion(), detailed.getBookingLinks());
             performance.updateGuidance(detailed.getShowTimeGuidance(), detailed.getPriceGuidance());
+            performance.updateIntroImages(detailed.getIntroImageUrls());
+            performance.markIntroImagesChecked();
             performance.markDetailFetched(LocalDate.now());
+        });
+    }
+
+    /** 상세 정보는 이미 있고 소개 이미지만 아직 확인하지 않은 공연. */
+    @Transactional(readOnly = true)
+    public List<ExternalPerformance> findIntroImageTargets(int limit) {
+        return performanceRepository
+                .findIntroImageTargets(SourceType.KOPIS, LocalDate.now(), PageRequest.of(0, limit))
+                .stream()
+                .map(KopisDetailBackfillService::toBasic)
+                .toList();
+    }
+
+    /** 소개 이미지만 반영한다. 가격·공연장 등은 건드리지 않아 이미 만든 좌석과 어긋나지 않는다. */
+    @Transactional
+    public void applyIntroImages(ExternalPerformance detailed) {
+        performanceRepository.findByExternalId(detailed.getExternalId()).ifPresent(performance -> {
+            performance.updateIntroImages(detailed.getIntroImageUrls());
+            performance.markIntroImagesChecked();
         });
     }
 

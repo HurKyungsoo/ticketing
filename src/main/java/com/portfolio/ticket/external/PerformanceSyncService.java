@@ -128,6 +128,7 @@ public class PerformanceSyncService {
                         external.getSourceType(), categoryResolver.resolve(external.getGenre()),
                         external.getRegion(), external.getBookingLinks());
                 performance.updateGuidance(external.getShowTimeGuidance(), external.getPriceGuidance());
+                performance.updateIntroImages(external.getIntroImageUrls());
                 topUpSchedules(performance, external);
             }
         }
@@ -354,6 +355,7 @@ public class PerformanceSyncService {
                 .bookingLinks(e.getBookingLinks())
                 .build();
         performance.updateGuidance(e.getShowTimeGuidance(), e.getPriceGuidance());
+        performance.updateIntroImages(e.getIntroImageUrls());
         return performance;
     }
 

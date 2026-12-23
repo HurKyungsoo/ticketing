@@ -55,7 +55,10 @@ class KopisDetailBackfillTest {
     @BeforeEach
     void isolateFromOtherTests() {
         List<Performance> others = performanceRepository.findAll();
-        others.forEach(p -> p.markDetailFetched(LocalDate.now().minusDays(1)));
+        others.forEach(p -> {
+            p.markDetailFetched(LocalDate.now().minusDays(1));
+            p.markIntroImagesChecked();
+        });
         performanceRepository.saveAll(others);
     }
 
@@ -148,6 +151,27 @@ class KopisDetailBackfillTest {
         verify(kopisClient, never()).fetchPage(org.mockito.ArgumentMatchers.anyInt(), any());
     }
 
+    @Test
+    void 상세가_있는_공연은_소개_이미지만_채우고_가격은_그대로_둔다() {
+        Performance target = save("KOPIS-BF9", LocalDate.now().plusDays(10), 50_000, "FC-OLD", null);
+        target.markDetailFetched(LocalDate.now().minusDays(1));
+        performanceRepository.save(target);
+        when(kopisClient.fetchDetail(any())).thenAnswer(i -> Optional.of(ExternalPerformance.builder()
+                .externalId("KOPIS-BF9")
+                .basePrice(30_000)
+                .introImageUrls(List.of("http://www.kopis.or.kr/upload/a.jpg", "http://www.kopis.or.kr/upload/b.jpg"))
+                .build()));
+
+        backfill.run();
+        backfill.run();
+
+        Performance after = performanceRepository.findById(target.getId()).orElseThrow();
+        assertThat(after.introImages()).containsExactly(
+                "https://www.kopis.or.kr/upload/a.jpg", "https://www.kopis.or.kr/upload/b.jpg");
+        assertThat(after.getBasePrice()).isEqualTo(50_000);
+        verify(kopisClient, times(1)).fetchDetail(any());
+    }
+
     private Performance save(String externalId, LocalDate endDate, Integer basePrice, String hallId,
                              String showTimeGuidance) {
         Performance performance = Performance.builder()
@@ -165,6 +189,8 @@ class KopisDetailBackfillTest {
                 .bookingLinks(new ArrayList<>(List.of(new BookingLink("예매처", "https://example.com"))))
                 .build();
         performance.updateGuidance(showTimeGuidance, null);
+        // 원문까지 받아 둔 공연은 소개 이미지도 확인한 것으로 둔다.
+        if (showTimeGuidance != null) performance.markIntroImagesChecked();
         return performanceRepository.save(performance);
     }
 

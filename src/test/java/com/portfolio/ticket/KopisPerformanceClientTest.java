@@ -57,6 +57,36 @@ class KopisPerformanceClientTest {
     }
 
     @Test
+    void 소개_이미지는_KOPIS_주소만_순서대로_읽는다() {
+        expectList();
+        server.expect(requestTo(containsString(DETAIL_PATH))).andRespond(xml("""
+                <dbs><db><mt20id>PF1</mt20id><styurls>
+                  <styurl>http://www.kopis.or.kr/upload/1.jpg</styurl>
+                  <styurl>http://evil.example/x.jpg</styurl>
+                  <styurl>http://www.kopis.or.kr/upload/2.jpg</styurl>
+                </styurls></db></dbs>
+                """));
+
+        assertThat(client.fetchPage(1, null)).singleElement().satisfies(p -> assertThat(p.getIntroImageUrls())
+                .containsExactly("http://www.kopis.or.kr/upload/1.jpg", "http://www.kopis.or.kr/upload/2.jpg"));
+    }
+
+    @Test
+    void 소개_이미지가_하나여도_읽고_없으면_빈_목록이다() {
+        expectList();
+        server.expect(requestTo(containsString(DETAIL_PATH))).andRespond(xml(
+                "<dbs><db><mt20id>PF1</mt20id><styurls><styurl>http://www.kopis.or.kr/upload/1.jpg</styurl></styurls></db></dbs>"));
+        assertThat(client.fetchPage(1, null)).singleElement().satisfies(p ->
+                assertThat(p.getIntroImageUrls()).containsExactly("http://www.kopis.or.kr/upload/1.jpg"));
+
+        server.reset();
+        expectList();
+        server.expect(requestTo(containsString(DETAIL_PATH))).andRespond(xml(DETAIL_XML));
+        assertThat(client.fetchPage(1, null)).singleElement().satisfies(p ->
+                assertThat(p.getIntroImageUrls()).isEmpty());
+    }
+
+    @Test
     void 차단이_풀리면_다시_시도해서_상세를_채운다() {
         expectList();
         server.expect(requestTo(containsString(DETAIL_PATH))).andRespond(blocked());
