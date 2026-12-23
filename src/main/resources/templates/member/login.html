@@ -2,6 +2,8 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="ko">
 <head>
     <meta charset="UTF-8">
+    <!-- 응답이 나가기 전에 세션을 만들어 둔다. 폼까지 미루면 앞부분이 버퍼(8KB)를 넘긴 순간 화면이 끊긴다. -->
+    <meta name="_csrf" th:content="${_csrf.token}">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>로그인</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
