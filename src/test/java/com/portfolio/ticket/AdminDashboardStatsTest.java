@@ -1,8 +1,11 @@
 package com.portfolio.ticket;
 
+import com.portfolio.ticket.domain.Member;
+import com.portfolio.ticket.domain.MemberRole;
 import com.portfolio.ticket.mapper.SeatMapper;
 import com.portfolio.ticket.mapper.dto.CancelStatsRow;
 import com.portfolio.ticket.mapper.dto.SalesStatRow;
+import com.portfolio.ticket.security.CustomUserDetails;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -82,8 +86,20 @@ class AdminDashboardStatsTest {
     @DisplayName("관리자는 대시보드를 열 수 있고 일반 회원은 막힌다")
     void dashboardAccess() throws Exception {
         mockMvc.perform(get("/admin/dashboard").param("from", DAY.toString()).param("to", DAY.toString())
-                .with(user("admin").roles("ADMIN"))).andExpect(status().isOk());
-        mockMvc.perform(get("/admin/dashboard").with(user("user").roles("USER"))).andExpect(status().isForbidden());
+                .with(user(login(MemberRole.ADMIN)))).andExpect(status().isOk());
+        mockMvc.perform(get("/admin/dashboard").with(user(login(MemberRole.USER)))).andExpect(status().isForbidden());
+    }
+
+    /** 헤더가 principal.nickname 을 읽으므로 기본 User 가 아니라 실제 로그인 객체를 쓴다. */
+    private CustomUserDetails login(MemberRole role) {
+        return new CustomUserDetails(Member.builder()
+                .id(1L)
+                .loginId("dash-" + role.name())
+                .password("{noop}pw")
+                .nickname("테스트")
+                .role(role)
+                .createdAt(LocalDateTime.now())
+                .build());
     }
 
     private Long reservation(Long scheduleId, String no, String status, int amount) {
