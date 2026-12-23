@@ -50,6 +50,11 @@
         좌석 하나하나의 s.price 를 더해야 늘어난 행 수와 맞아떨어져 결과가 맞는다.
         COUNT(*) 도 마찬가지로 "예매 건수"가 아니라 "판매된 좌석(티켓) 수"가 된다.
     -->
+    <!--
+        매출 집계 세 쿼리의 "s.reservation_id IS NOT NULL" 은 지우지 말 것. join 조건상 결과는 같지만
+        실행 계획이 달라진다. 좌석 대부분이 reservation_id = NULL 이라 MariaDB 가 이 인덱스를
+        쓸모없다고 보고 좌석 수백만 행을 다 읽었다(운영에서 대시보드가 열리지 않음).
+    -->
     <select id="selectDailySales" resultType="com.portfolio.ticket.mapper.dto.SalesStatRow">
         SELECT DATE(r.confirmed_at) AS sale_date,
                COUNT(*)             AS ticket_count,
@@ -58,6 +63,7 @@
           JOIN seat s                ON s.reservation_id = r.id
           JOIN performance_schedule ps ON ps.id = s.schedule_id
          WHERE r.status = 'CONFIRMED'
+           AND s.reservation_id IS NOT NULL
         <if test="from != null">
            AND DATE(r.confirmed_at) &gt;= #{from}
         </if>
@@ -82,6 +88,7 @@
           JOIN performance_schedule ps ON ps.id = s.schedule_id
           JOIN performance p          ON p.id = ps.performance_id
          WHERE r.status = 'CONFIRMED'
+           AND s.reservation_id IS NOT NULL
         <if test="from != null">
            AND DATE(r.confirmed_at) &gt;= #{from}
         </if>
@@ -102,6 +109,7 @@
           JOIN seat s                 ON s.reservation_id = r.id
           JOIN performance_schedule ps ON ps.id = s.schedule_id
          WHERE r.status = 'CONFIRMED'
+           AND s.reservation_id IS NOT NULL
         <if test="from != null">
            AND DATE(r.confirmed_at) &gt;= #{from}
         </if>
@@ -116,16 +124,15 @@
     </select>
 
     <!--
-        취소율 계산용 확정/취소 건수. created_at 기준 (취소 건은 confirmed_at 이 없을 수 있음).
-        seat 로 join 하므로 "예매 건수"가 아니라 "좌석(티켓) 기준 확정/취소 수"다 — 취소율 지표로는
-        오히려 이쪽이 더 정확하다 (예매 1건이 몇 석짜리든 표 단위로 비율을 보게 되므로).
+        취소율 계산용 확정/취소 예매 건수. created_at 기준 (취소 건은 confirmed_at 이 없을 수 있음).
+        seat 로 join 하지 않는다. 취소하면 좌석이 풀리며 seat.reservation_id 가 비워지므로,
+        join 하면 취소 건이 전부 빠져 취소율이 항상 0% 가 된다.
     -->
     <select id="selectCancelStats" resultType="com.portfolio.ticket.mapper.dto.CancelStatsRow">
         SELECT SUM(CASE WHEN r.status = 'CONFIRMED' THEN 1 ELSE 0 END) AS confirmed_count,
                SUM(CASE WHEN r.status = 'CANCELED'  THEN 1 ELSE 0 END) AS canceled_count
           FROM reservation r
-          JOIN seat s                 ON s.reservation_id = r.id
-          JOIN performance_schedule ps ON ps.id = s.schedule_id
+          JOIN performance_schedule ps ON ps.id = r.schedule_id
          WHERE r.status IN ('CONFIRMED', 'CANCELED')
         <if test="from != null">
            AND DATE(r.created_at) &gt;= #{from}
