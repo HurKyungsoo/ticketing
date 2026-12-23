@@ -14,6 +14,7 @@
     page-home 은 홈에만 있는 것(히어로·장르 바·섹션 머리·라이트 톤 오버라이드)에 쓴다.
 -->
 <body class="page-list page-home">
+<aside th:replace="~{fragment/demonotice :: banner}"></aside>
 <div class="wrap">
     <header th:replace="~{fragment/header :: masthead(tag='공공데이터 기반 공연 예매', showAuthNav=true)}"></header>
 

@@ -8,6 +8,7 @@
     <th:block th:replace="~{fragment/head :: favicons}"></th:block>
 </head>
 <body class="page-error tone-light">
+<aside th:replace="~{fragment/demonotice :: banner}"></aside>
 <div class="wrap errorwrap" th:with="isAdminPage=${path != null and #strings.startsWith(path, '/admin')}">
     <header th:replace="~{fragment/header :: masthead(tag='접근 불가', showAuthNav=true)}"></header>
 

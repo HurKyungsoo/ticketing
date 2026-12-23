@@ -1664,6 +1664,38 @@ body.page-error { background: var(--paper); color: var(--ink); }
 }
 .chartbox-wide { grid-column: 1 / -1; }
 
+.dashsection { margin-bottom: 48px; }
+.dashtitle, .syncpanel h2 {
+  font-family: var(--display); font-size: 18px; font-weight: 700; letter-spacing: -0.02em;
+  margin: 0 0 16px;
+}
+.dashempty { margin: 0; font-size: 14px; color: var(--mute); }
+
+/* 수집 상태. 색만으로 알리지 않고 "정상/확인 필요" 글자를 같이 쓴다. */
+.syncpanel { margin-bottom: 40px; }
+.syncpanel ul {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+}
+.syncpanel li {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+  padding: 16px 20px;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--ink-soft);
+}
+.syncpanel strong { font-size: 15px; font-weight: 600; }
+.syncpanel small { grid-column: 1 / -1; font-size: 13px; color: var(--mute); }
+.syncstate { font-size: 13px; font-weight: 600; color: var(--mute); }
+.sync-ok .syncstate { color: var(--teal); }
+.syncpanel li.sync-stale { border-color: var(--rose); }
+.sync-stale .syncstate { color: var(--rose); }
+
+.funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.funnel li { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 14px; }
+.funnel strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.funnel-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--ink-raised); overflow: hidden; }
+.funnel i { display: block; height: 100%; background: var(--mute); }
+.funnel-paid i { background: var(--brass); }
+
 /* ---------- 마이페이지 예매 내역 ---------- */
 .reslist { display: flex; flex-direction: column; gap: 16px; }
 .resrow {
@@ -1799,6 +1831,7 @@ body.page-error { background: var(--paper); color: var(--ink); }
   .masthead .logo-mark { width: 22px; height: 14px; margin-right: 6px; }
   .detail { grid-template-columns: 1fr; }
   .chartgrid { grid-template-columns: 1fr; }
+  .syncpanel ul { grid-template-columns: 1fr; }
   .dashfilter { flex-wrap: wrap; }
   .resrow { flex-direction: column; align-items: flex-start; }
   .resaction { flex-direction: row; align-items: center; width: 100%; justify-content: space-between; }
@@ -6172,3 +6205,29 @@ body.page-detail .free-notice {
   word-break: keep-all;
 }
 body.page-detail .free-notice a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- 포트폴리오 안내 배너 (fragment/demonotice.html) ----------
+   스크롤하면 위로 지나가고 sticky 헤더만 따라온다. */
+.demo-notice {
+  position: relative;
+  padding: 11px 56px;
+  background: var(--brass);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  word-break: keep-all;
+}
+.demo-notice[hidden] { display: none; }
+.demo-notice p { margin: 0; }
+.demo-notice a { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.demo-notice-close {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center;
+  width: 44px; height: 44px; padding: 0;
+  border: 0; background: none; color: inherit; cursor: pointer;
+}
+.demo-notice-close[hidden] { display: none; }
+.demo-notice a:focus-visible,
+.demo-notice-close:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+.authnotice-demo { word-break: keep-all; }

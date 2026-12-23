@@ -8,6 +8,7 @@
     <th:block th:replace="~{fragment/head :: favicons}"></th:block>
 </head>
 <body class="page-auth tone-light">
+<aside th:replace="~{fragment/demonotice :: banner}"></aside>
 <div class="wrap">
     <header th:replace="~{fragment/header :: masthead(tag='로그인', showAuthNav=false)}"></header>
 
@@ -35,6 +36,11 @@
             </p>
 
             <p class="autherror" th:if="${param.error}">아이디 또는 비밀번호가 올바르지 않습니다.</p>
+
+            <!-- 소셜 로그인은 가입 화면의 안내를 거치지 않아 여기서도 알린다. 상단 배너를 닫아도 남는다. -->
+            <p class="authnotice authnotice-demo">
+                실제 예매처가 아닌 포트폴리오 사이트입니다. 소셜 로그인을 해도 실제 티켓은 발급되지 않습니다.
+            </p>
 
             <form class="authform" th:action="@{/login}" method="post">
                 <!-- 로그인 성공 후 돌아갈 화면. PostLoginRedirectHandler 가 이 값을 읽는다. -->
