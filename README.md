@@ -582,6 +582,7 @@ docker compose up --build
 
 | 문제 | 해결 |
 |---|---|
+| 운영에서 관리자 대시보드가 524(시간 초과)로 열리지 않았다. 예매는 44건인데 매출 쿼리가 좌석 약 500만 행을 읽었다. 좌석 대부분이 `reservation_id = NULL` 이라 MariaDB(`innodb_stats_method=nulls_equal`)가 이 인덱스의 값 종류를 6개로 추정해 쓰지 않았다. 로컬·테스트는 좌석이 적어 드러나지 않았다. | 매출 쿼리에 `s.reservation_id IS NOT NULL` 을 넣었다. join 결과는 같지만 인덱스 범위 조회로 바뀌어 운영 DB 에서 일별 매출 쿼리가 0.03초에 끝났다. 같은 화면의 취소율은 **취소하면 끊기는 좌석 연결을 거쳐 세서 항상 0%** 였다. 예매를 직접 세도록 바꿨다. |
 | 처음 접속한 사람이 받은 404 화면의 링크에 `;jsessionid=...` 가 붙었다. 크롤러가 그 주소를 수집할 수 있고, 링크를 공유하면 세션 ID 도 넘어간다. 서블릿 컨테이너가 주소를 바꾸는 동작이라 MockMvc 테스트로는 드러나지 않았다. | `server.servlet.session.tracking-modes: cookie` 로 쿠키로만 세션을 유지하고, 실제 서버를 띄워 검사하는 테스트를 추가했다. |
 | `/robots.txt` 와 `/sitemap.xml` 이 없는데 `anyRequest().authenticated()` 때문에 404 대신 **로그인 페이지로 넘어갔고**, 없는 주소도 전부 그랬다. 크롤러는 규칙을 못 읽은 채 무거운 좌석도까지 긁었다. | 두 파일을 제공해 좌석도와 필터 주소를 크롤링에서 빼고, 인증 진입점에서 매핑이 없는 주소는 404 로 응답하게 했다. 저장된 요청도 지워 로그인 뒤 없는 주소로 돌아가지 않는다. |
 | 오후 1시 20분에 그날 오전 11시 회차가 "가장 빠른 회차"로 나왔다. 공연 시각은 한국 시각으로 저장되는데 서버 OS 가 UTC 라서, `LocalDateTime.now()` 가 **9시간 늦은 값을 돌려줘** 시작한 회차를 예정으로 판단했다. 개발 PC 는 한국 시각이라 로컬과 테스트로는 드러나지 않았다. | 실행 환경에 기대지 않도록 애플리케이션 클래스에서 기본 시간대를 `Asia/Seoul` 로 고정하고, OS 가 UTC 인 CI 에서 이를 검증하는 테스트를 추가했다. |
@@ -611,7 +612,7 @@ docker compose up --build
 | GET | `/reservations/{no}/payment/fail` | 결제 실패 콜백 |
 | POST | `/api/reservations/{no}/cancel` | 취소 + 환불액 계산 (결제완료 건은 토스 취소 API 호출) |
 | GET | `/mypage/reservations` | 마이페이지 예매 내역 (본인 예매만, 상태별 결제/취소 액션) |
-| GET | `/admin/dashboard?from=&to=` | 관리자 대시보드 (ROLE_ADMIN) - 일자별 매출 / TOP5 / 등급별 비중 |
+| GET | `/admin/dashboard?from=&to=` | 관리자 대시보드 (ROLE_ADMIN) - 수집 상태 / 예매 흐름 / 가입 추이 / 테스트 결제 집계 |
 | POST | `/api/admin/sync` | 공공데이터 수동 수집. 소스별(`standard`/`culture`) 수신/신규/스킵 건수와 성공 여부를 분리해서 반환 |
 | POST | `/api/admin/performances/purge` | 공연이 아닌 항목(모집 공고) 제거. 멱등이고 예매가 있는 항목은 남긴다 |
 | POST | `/api/admin/performances/dedupe` | 다른 소스로 따로 들어온 같은 공연 합치기. 멱등이고 예매가 있는 항목은 남긴다 |
@@ -631,7 +632,7 @@ docker compose up --build
 
 ### 완료한 작업
 
-항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 155건).
+항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 157건).
 
 <details><summary><b>예매·동시성</b> (10)</summary>
 
@@ -787,7 +788,7 @@ docker compose up --build
 
 </details>
 
-<details><summary><b>화면 공통·모바일·접근성</b> (23)</summary>
+<details><summary><b>화면 공통·모바일·접근성</b> (24)</summary>
 
 - 로그인 화면 버튼 위계
 - 모서리 반경 토큰 통일
@@ -812,10 +813,11 @@ docker compose up --build
 - 좁은 화면 헤더 내비 오른쪽 쏠림 수정
 - 모바일 전체 흐름 점검 + 주변 공연 찾기 반경 문구 소실 수정
 - 에러 페이지(403/404/5xx) 모바일 헤더 로고 줄바꿈 수정
+- 포트폴리오 안내 배너 + 로그인 화면 안내
 
 </details>
 
-<details><summary><b>운영·인프라</b> (13)</summary>
+<details><summary><b>운영·인프라</b> (14)</summary>
 
 - 관리자 대시보드 (`selectDailySales` + Chart.js, ROLE_ADMIN 전용)
 - GitHub Actions CI (push/PR 시 빌드 + `ReservationConcurrencyTest` 포함 전체 테스트 자동 실행)
@@ -830,5 +832,6 @@ docker compose up --build
 - 운영 DB 정기 백업
 - DB 백업 복구 리허설
 - 힙 밖 메모리 증가 대응 (`MALLOC_ARENA_MAX`)
+- 관리자 대시보드에 예매 흐름·가입 추이·수집 상태 추가
 
 </details>

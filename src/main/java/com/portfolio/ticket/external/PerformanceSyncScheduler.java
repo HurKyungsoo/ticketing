@@ -108,18 +108,27 @@ public class PerformanceSyncScheduler {
     }
 
     private SyncSummary doSync(boolean full) {
+        LocalDate startedOn = LocalDate.now();
         SourceSyncResult standard = syncSource("표준데이터", performanceClient::fetchPage);
         SourceSyncResult culture = syncSource("문화정보", cultureClient::fetchPage);
 
+        // 관리자 대시보드의 수집 상태용. 이 두 클라이언트는 호출이 실패해도 빈 목록을 돌려주고,
+        // 증분이 없어 정상이면 매번 전체가 내려온다 — 한 건도 못 받았으면 실패로 보고 남기지 않는다.
+        if (standard.success() && standard.received() > 0) {
+            markSynced(SourceType.STANDARD, startedOn);
+        }
+        if (culture.success() && culture.received() > 0) {
+            markSynced(SourceType.CULTURE, startedOn);
+        }
+
         LocalDate afterDate = full ? null : resolveKopisAfterDate();
-        LocalDate startedOn = LocalDate.now();
         SourceSyncResult kopis = syncSource(
                 afterDate == null ? "KOPIS(전체)" : "KOPIS(증분 " + afterDate + " 이후)",
                 page -> kopisClient.fetchPage(page, afterDate));
 
         // 실패한 회차의 날짜를 기준점으로 남기면 그 구간이 영영 수집되지 않는다. 성공했을 때만 갱신한다.
         if (kopis.success()) {
-            markKopisSynced(startedOn);
+            markSynced(SourceType.KOPIS, startedOn);
         }
 
         // 상세를 놓친 채 들어와 있는 공연을 채운다. 수집이 막혔던 날은 상세도 막힐 것이므로 건너뛴다.
@@ -165,11 +174,11 @@ public class PerformanceSyncScheduler {
                 .orElse(null);
     }
 
-    private void markKopisSynced(LocalDate syncedOn) {
-        SyncState state = syncStateRepository.findById(SourceType.KOPIS).orElse(null);
+    private void markSynced(SourceType source, LocalDate syncedOn) {
+        SyncState state = syncStateRepository.findById(source).orElse(null);
         if (state == null) {
             syncStateRepository.save(SyncState.builder()
-                    .sourceType(SourceType.KOPIS)
+                    .sourceType(source)
                     .lastSyncedOn(syncedOn)
                     .build());
             return;

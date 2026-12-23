@@ -8,6 +8,7 @@
     <th:block th:replace="~{fragment/head :: favicons}"></th:block>
 </head>
 <body>
+<aside th:replace="~{fragment/demonotice :: banner}"></aside>
 <div class="wrap">
     <!-- showAuthNav=false 였던 걸 켠다 — 꺼져 있으면 로고 말고는 내비가 전혀 없어서
          이 화면에 들어온 관리자가 로그아웃할 방법이 없었다(주소창을 직접 지우는 것 말고는).
@@ -17,6 +18,25 @@
          검색 폼은 그 값들이 없으면 그냥 빈 채로 그려질 뿐 에러가 나지 않는다. -->
     <header th:replace="~{fragment/header :: masthead(tag='관리자 대시보드', showAuthNav=true)}"></header>
 
+    <!-- 조회 기간과 무관한 현재 상태라 기간 선택보다 위에 둔다. -->
+    <section class="syncpanel" aria-labelledby="syncTitle">
+        <h2 id="syncTitle">공공데이터 수집</h2>
+        <ul>
+            <li th:each="source : ${sources}" th:classappend="'sync-' + ${#strings.toLowerCase(source.health.name())}">
+                <strong th:text="${source.name}">KOPIS</strong>
+                <th:block th:switch="${source.health.name()}">
+                    <span th:case="'OK'" class="syncstate">정상</span>
+                    <span th:case="'STALE'" class="syncstate">확인 필요</span>
+                    <span th:case="*" class="syncstate">기록 없음</span>
+                </th:block>
+                <small th:if="${source.lastSyncedOn != null}"
+                       th:text="'마지막 수집 ' + ${#temporals.format(source.lastSyncedOn, 'M월 d일')}
+                                + (${source.daysAgo <= 0} ? ' (오늘)' : ' (' + ${source.daysAgo} + '일 전)')">마지막 수집 12월 23일 (오늘)</small>
+                <small th:if="${source.lastSyncedOn == null}">다음 새벽 4시 수집부터 표시됩니다.</small>
+            </li>
+        </ul>
+    </section>
+
     <form class="dashfilter" method="get" th:action="@{/admin/dashboard}">
         <label>시작일 <input type="date" name="from" th:value="${from}"></label>
         <label>종료일 <input type="date" name="to" th:value="${to}"></label>
@@ -25,30 +45,73 @@
 
     <div class="cards">
         <div class="card-stat">
-            <span class="label">총 매출</span>
-            <strong th:text="${#numbers.formatInteger(totalAmount,0,'COMMA')} + '원'">0원</strong>
+            <span class="label">예매 시도</span>
+            <strong th:text="${#numbers.formatInteger(funnel.attempts,0,'COMMA')} + '건'">0건</strong>
         </div>
         <div class="card-stat">
-            <span class="label">총 예매 건수</span>
-            <strong th:text="${#numbers.formatInteger(totalTicketCount,0,'COMMA')} + '건'">0건</strong>
+            <span class="label">결제까지 간 비율</span>
+            <strong th:text="${#numbers.formatDecimal(funnel.paidRate,1,1)} + '%'">0%</strong>
         </div>
         <div class="card-stat">
             <span class="label">취소율</span>
             <strong th:text="${#numbers.formatDecimal(cancelRate,1,1)} + '%'">0%</strong>
         </div>
         <div class="card-stat">
-            <span class="label">평균 객단가</span>
+            <span class="label">신규 가입</span>
+            <strong th:text="${#numbers.formatInteger(signupTotal,0,'COMMA')} + '명'">0명</strong>
+        </div>
+    </div>
+
+    <div class="chartgrid dashsection">
+        <div class="chartbox">
+            <h3>예매가 끝난 방식</h3>
+            <!-- 막대는 장식이고 뜻은 글자와 숫자가 전한다. -->
+            <ul class="funnel" th:if="${funnel.attempts > 0}"
+                th:with="total=${funnel.attempts}">
+                <li class="funnel-paid"><span>결제 완료</span><strong th:text="${funnel.confirmed} + '건'">0건</strong>
+                    <div class="funnel-bar" aria-hidden="true"><i th:style="'width:' + ${funnel.confirmed * 100 / total} + '%'"></i></div></li>
+                <li class="funnel-paid"><span>결제 후 취소</span><strong th:text="${funnel.canceledAfterPayment} + '건'">0건</strong>
+                    <div class="funnel-bar" aria-hidden="true"><i th:style="'width:' + ${funnel.canceledAfterPayment * 100 / total} + '%'"></i></div></li>
+                <li><span>결제 전 취소</span><strong th:text="${funnel.canceledBeforePayment} + '건'">0건</strong>
+                    <div class="funnel-bar" aria-hidden="true"><i th:style="'width:' + ${funnel.canceledBeforePayment * 100 / total} + '%'"></i></div></li>
+                <li><span>결제 시간 만료</span><strong th:text="${funnel.expired} + '건'">0건</strong>
+                    <div class="funnel-bar" aria-hidden="true"><i th:style="'width:' + ${funnel.expired * 100 / total} + '%'"></i></div></li>
+                <li th:if="${funnel.pending > 0}"><span>결제 대기 중</span><strong th:text="${funnel.pending} + '건'">0건</strong>
+                    <div class="funnel-bar" aria-hidden="true"><i th:style="'width:' + ${funnel.pending * 100 / total} + '%'"></i></div></li>
+            </ul>
+            <p class="dashempty" th:if="${funnel.attempts == 0}">이 기간에 예매를 시도한 사람이 없습니다.</p>
+        </div>
+        <div class="chartbox">
+            <h3>가입 추이</h3>
+            <canvas id="signupChart" th:if="${signupTotal > 0}" role="img"
+                    aria-label="일자별 가입자 수를 카카오, 네이버, 일반 가입으로 나눈 막대 차트"></canvas>
+            <p class="dashempty" th:if="${signupTotal == 0}">이 기간에 가입한 사람이 없습니다.</p>
+        </div>
+    </div>
+
+    <h2 class="dashtitle">테스트 결제</h2>
+    <div class="cards">
+        <div class="card-stat">
+            <span class="label">테스트 결제 금액</span>
+            <strong th:text="${#numbers.formatInteger(totalAmount,0,'COMMA')} + '원'">0원</strong>
+        </div>
+        <div class="card-stat">
+            <span class="label">판매 좌석 수</span>
+            <strong th:text="${#numbers.formatInteger(totalTicketCount,0,'COMMA')} + '석'">0석</strong>
+        </div>
+        <div class="card-stat">
+            <span class="label">좌석당 평균 금액</span>
             <strong th:text="${#numbers.formatInteger(avgOrderAmount,0,'COMMA')} + '원'">0원</strong>
         </div>
     </div>
 
     <div class="chartgrid">
         <div class="chartbox chartbox-wide">
-            <h3>일자별 매출 추이</h3>
+            <h3>일자별 결제 금액</h3>
             <canvas id="dailySalesChart" height="110"></canvas>
         </div>
         <div class="chartbox">
-            <h3>공연별 매출 TOP 5</h3>
+            <h3>공연별 결제 금액 TOP 5</h3>
             <canvas id="topPerformanceChart"></canvas>
         </div>
         <div class="chartbox">
@@ -83,6 +146,28 @@
     // 차트는 캔버스라 CSS 변수를 못 읽어 스택을 문자열로 다시 적는다. app.css 의 --body 와 같아야 한다.
     Chart.defaults.font.family = "'Pretendard Variable', 'Pretendard', -apple-system, 'Malgun Gothic', sans-serif";
     Chart.defaults.borderColor = line;
+
+    const signupCanvas = document.getElementById('signupChart');
+    if (signupCanvas) {
+        new Chart(signupCanvas, {
+            type: 'bar',
+            data: {
+                labels: /*[[${signupLabels}]]*/ [],
+                datasets: [
+                    { label: '카카오', data: /*[[${signupKakao}]]*/ [], backgroundColor: '#FEE500' },
+                    { label: '네이버', data: /*[[${signupNaver}]]*/ [], backgroundColor: '#03C75A' },
+                    { label: '일반', data: /*[[${signupLocal}]]*/ [], backgroundColor: mute }
+                ]
+            },
+            options: {
+                plugins: { legend: { position: 'bottom' } },
+                scales: {
+                    x: { stacked: true, grid: { display: false } },
+                    y: { stacked: true, beginAtZero: true, grid: { color: line }, ticks: { precision: 0 } }
+                }
+            }
+        });
+    }
 
     new Chart(document.getElementById('dailySalesChart'), {
         type: 'line',
