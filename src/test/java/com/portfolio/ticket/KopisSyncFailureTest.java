@@ -82,6 +82,16 @@ class KopisSyncFailureTest {
     }
 
     @Test
+    void 문화정보와_표준데이터는_한_건도_못_받으면_수집일을_남기지_않는다() {
+        when(kopisClient.fetchPage(anyInt(), any())).thenReturn(List.of());
+
+        syncScheduler.runSync(false);
+
+        assertThat(syncStateRepository.findById(SourceType.CULTURE)).isEmpty();
+        assertThat(syncStateRepository.findById(SourceType.STANDARD)).isEmpty();
+    }
+
+    @Test
     void 장르_문자열을_카테고리로_분류한다() {
         assertThat(categoryResolver.resolve("음악/콘서트")).isEqualTo(PerformanceCategory.CONCERT);
         assertThat(categoryResolver.resolve("서양음악(클래식)")).isEqualTo(PerformanceCategory.CLASSIC);

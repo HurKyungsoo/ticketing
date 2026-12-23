@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+    화면 맨 위의 포트폴리오 안내. 실제 예매처로 알고 가입한 이용자가 계정 삭제를 요청해서 넣었다.
+    <body> 의 첫 자식으로 둔다 — 헤더는 .wrap 폭에 갇혀 있어 그 안에서는 화면 끝까지 못 깐다.
+    모델 값에 기대지 않는다(에러 페이지에서도 나와야 한다).
+*/-->
+<aside class="demo-notice" id="demoNotice" aria-label="사이트 안내" th:fragment="banner">
+    <p>
+        <strong>포트폴리오용 데모 사이트입니다.</strong>
+        실제 예매와 결제는 되지 않습니다.
+        <a th:href="@{/privacy}">자세히 보기</a>
+    </p>
+    <!-- JS 가 없으면 눌러도 닫히지 않으므로 숨긴 채로 시작한다. -->
+    <button type="button" class="demo-notice-close" aria-label="오늘 하루 안내 닫기" hidden>
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" focusable="false">
+            <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+    </button>
+    <script>
+    (function () {
+        var KEY = 'gaekseok.demoNotice.closedOn';
+        var box = document.getElementById('demoNotice');
+        var close = box.querySelector('.demo-notice-close');
+        var today = new Date().toDateString();
+
+        // 닫은 날 하루만 숨긴다. 영영 숨기면 다음에 왔을 때 또 실제 예매처로 오해할 수 있다.
+        // 저장소가 막힌 브라우저에서는 그냥 계속 보인다.
+        try { if (localStorage.getItem(KEY) === today) box.hidden = true; } catch (e) { /* 무시 */ }
+
+        close.hidden = false;
+        close.addEventListener('click', function () {
+            box.hidden = true;
+            try { localStorage.setItem(KEY, today); } catch (e) { /* 무시 */ }
+        });
+    })();
+    </script>
+</aside>
+</body>
+</html>

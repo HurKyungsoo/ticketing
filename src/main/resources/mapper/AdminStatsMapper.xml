@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.portfolio.ticket.mapper.AdminStatsMapper">
+
+    <!--
+        좌석을 거치지 않고 예매만 센다. 만료·취소된 예매는 좌석 연결이 끊겨 있어 join 하면 빠진다.
+        취소는 confirmed_at 유무로 나눈다. 결제 전에 취소한 예매에는 confirmed_at 이 없다.
+    -->
+    <select id="selectReservationFunnel" resultType="com.portfolio.ticket.mapper.dto.ReservationFunnelRow">
+        SELECT COUNT(*) AS attempts,
+               COALESCE(SUM(CASE WHEN r.status = 'CONFIRMED' THEN 1 ELSE 0 END), 0) AS confirmed,
+               COALESCE(SUM(CASE WHEN r.status = 'CANCELED' AND r.confirmed_at IS NOT NULL
+                                 THEN 1 ELSE 0 END), 0) AS canceled_after_payment,
+               COALESCE(SUM(CASE WHEN r.status = 'CANCELED' AND r.confirmed_at IS NULL
+                                 THEN 1 ELSE 0 END), 0) AS canceled_before_payment,
+               COALESCE(SUM(CASE WHEN r.status = 'EXPIRED' THEN 1 ELSE 0 END), 0) AS expired,
+               COALESCE(SUM(CASE WHEN r.status = 'PENDING' THEN 1 ELSE 0 END), 0) AS pending
+          FROM reservation r
+         WHERE DATE(r.created_at) &gt;= #{from}
+           AND DATE(r.created_at) &lt;= #{to}
+    </select>
+
+    <select id="selectDailySignups" resultType="com.portfolio.ticket.mapper.dto.SignupStatRow">
+        SELECT DATE(m.created_at) AS signup_date,
+               m.auth_provider    AS auth_provider,
+               COUNT(*)           AS member_count
+          FROM member m
+         WHERE m.role = 'USER'
+           AND DATE(m.created_at) &gt;= #{from}
+           AND DATE(m.created_at) &lt;= #{to}
+         GROUP BY DATE(m.created_at), m.auth_provider
+         ORDER BY signup_date ASC
+    </select>
+</mapper>

@@ -1,10 +1,12 @@
 package com.portfolio.ticket.controller;
 
+import com.portfolio.ticket.domain.AuthProvider;
 import com.portfolio.ticket.mapper.SeatMapper;
 import com.portfolio.ticket.mapper.dto.CancelStatsRow;
 import com.portfolio.ticket.mapper.dto.GradeSalesRow;
 import com.portfolio.ticket.mapper.dto.PerformanceSalesRow;
 import com.portfolio.ticket.mapper.dto.SalesStatRow;
+import com.portfolio.ticket.service.AdminStatsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -38,6 +40,7 @@ public class AdminDashboardController {
     private static final long MAX_FILLABLE_RANGE_DAYS = 3650;
 
     private final SeatMapper seatMapper;
+    private final AdminStatsService adminStatsService;
 
     @GetMapping
     public String dashboard(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -96,6 +99,15 @@ public class AdminDashboardController {
                 gradeSales.stream().map(GradeSalesRow::getGrade).collect(Collectors.toList()));
         model.addAttribute("gradeAmounts",
                 gradeSales.stream().map(GradeSalesRow::getTotalAmount).collect(Collectors.toList()));
+
+        AdminStatsService.SignupTrend signups = adminStatsService.signupTrend(rangeFrom, rangeTo);
+        model.addAttribute("sources", adminStatsService.sourceStatuses(LocalDate.now()));
+        model.addAttribute("funnel", adminStatsService.reservationFunnel(rangeFrom, rangeTo));
+        model.addAttribute("signupTotal", signups.total());
+        model.addAttribute("signupLabels", signups.dates().stream().map(date -> date.format(dateLabel)).toList());
+        model.addAttribute("signupKakao", signups.counts().get(AuthProvider.KAKAO));
+        model.addAttribute("signupNaver", signups.counts().get(AuthProvider.NAVER));
+        model.addAttribute("signupLocal", signups.counts().get(AuthProvider.LOCAL));
 
         return "admin/dashboard";
     }

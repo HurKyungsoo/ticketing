@@ -1,11 +1,16 @@
 package com.portfolio.ticket;
 
+import com.portfolio.ticket.domain.AuthProvider;
 import com.portfolio.ticket.domain.Member;
 import com.portfolio.ticket.domain.MemberRole;
 import com.portfolio.ticket.mapper.SeatMapper;
 import com.portfolio.ticket.mapper.dto.CancelStatsRow;
+import com.portfolio.ticket.mapper.dto.ReservationFunnelRow;
 import com.portfolio.ticket.mapper.dto.SalesStatRow;
 import com.portfolio.ticket.security.CustomUserDetails;
+import com.portfolio.ticket.service.AdminStatsService;
+import com.portfolio.ticket.service.AdminStatsService.SourceStatus;
+import com.portfolio.ticket.service.AdminStatsService.SyncHealth;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +45,7 @@ class AdminDashboardStatsTest {
     private static final LocalDate DAY = LocalDate.of(2031, 3, 1);
 
     @Autowired SeatMapper seatMapper;
+    @Autowired AdminStatsService adminStatsService;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mockMvc;
 
@@ -83,11 +89,73 @@ class AdminDashboardStatsTest {
     }
 
     @Test
+    @DisplayName("예매 흐름은 결제 전 취소와 결제 후 취소를 나누고, 결제 중인 예매는 비율에서 뺀다")
+    void funnelSplitsByPayment() {
+        Long scheduleId = jdbc.queryForObject(
+                "select schedule_id from reservation where reservation_no = 'DASH-OK'", Long.class);
+        reservation(scheduleId, "DASH-EXPIRED", "EXPIRED", 10000);
+        reservation(scheduleId, "DASH-PENDING", "PENDING", 10000);
+        reservation(scheduleId, "DASH-EARLY", "CANCELED", 10000);
+        jdbc.update("update reservation set confirmed_at = null "
+                + "where reservation_no in ('DASH-EXPIRED', 'DASH-PENDING', 'DASH-EARLY')");
+
+        ReservationFunnelRow funnel = adminStatsService.reservationFunnel(DAY, DAY);
+
+        assertThat(funnel.getAttempts()).isEqualTo(5);
+        assertThat(funnel.getConfirmed()).isEqualTo(1);
+        assertThat(funnel.getCanceledAfterPayment()).isEqualTo(1);
+        assertThat(funnel.getCanceledBeforePayment()).isEqualTo(1);
+        assertThat(funnel.getExpired()).isEqualTo(1);
+        assertThat(funnel.getPending()).isEqualTo(1);
+        assertThat(funnel.getPaidRate()).isEqualTo(50.0);
+    }
+
+    @Test
+    @DisplayName("예매가 없는 기간도 0 으로 나온다")
+    void funnelOfEmptyRange() {
+        ReservationFunnelRow funnel = adminStatsService.reservationFunnel(DAY.plusYears(1), DAY.plusYears(1));
+
+        assertThat(funnel.getAttempts()).isZero();
+        assertThat(funnel.getPaidRate()).isZero();
+    }
+
+    @Test
+    @DisplayName("가입 추이는 빈 날을 0 으로 채우고 관리자는 세지 않는다")
+    void signupTrendFillsGaps() {
+        member("dash-k", "KAKAO", "USER", "2031-03-01 10:00:00");
+        member("dash-l", "LOCAL", "USER", "2031-03-03 10:00:00");
+        member("dash-a", "LOCAL", "ADMIN", "2031-03-03 10:00:00");
+
+        AdminStatsService.SignupTrend trend = adminStatsService.signupTrend(DAY, DAY.plusDays(2));
+
+        assertThat(trend.dates()).hasSize(3);
+        assertThat(trend.counts().get(AuthProvider.KAKAO)).containsExactly(1L, 0L, 0L);
+        assertThat(trend.counts().get(AuthProvider.LOCAL)).containsExactly(0L, 0L, 1L);
+        assertThat(trend.total()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("이틀 넘게 못 받은 소스는 확인 필요로 나온다")
+    void sourceStatusByAge() {
+        jdbc.update("delete from sync_state");
+        jdbc.update("insert into sync_state(source_type, last_synced_on) values ('KOPIS', '2031-02-28')");
+        jdbc.update("insert into sync_state(source_type, last_synced_on) values ('CULTURE', '2031-02-27')");
+
+        assertThat(adminStatsService.sourceStatuses(DAY)).extracting(SourceStatus::health)
+                .containsExactly(SyncHealth.OK, SyncHealth.STALE, SyncHealth.UNKNOWN);
+    }
+
+    @Test
     @DisplayName("관리자는 대시보드를 열 수 있고 일반 회원은 막힌다")
     void dashboardAccess() throws Exception {
         mockMvc.perform(get("/admin/dashboard").param("from", DAY.toString()).param("to", DAY.toString())
                 .with(user(login(MemberRole.ADMIN)))).andExpect(status().isOk());
         mockMvc.perform(get("/admin/dashboard").with(user(login(MemberRole.USER)))).andExpect(status().isForbidden());
+    }
+
+    private void member(String loginId, String provider, String role, String createdAt) {
+        jdbc.update("insert into member(login_id, password, nickname, auth_provider, role, created_at) "
+                + "values (?, 'x', '테스트', ?, ?, ?)", loginId, provider, role, createdAt);
     }
 
     /** 헤더가 principal.nickname 을 읽으므로 기본 User 가 아니라 실제 로그인 객체를 쓴다. */

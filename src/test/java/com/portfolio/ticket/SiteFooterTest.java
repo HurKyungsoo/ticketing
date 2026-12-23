@@ -77,4 +77,25 @@ class SiteFooterTest {
 
         assertThat(html).contains("테스트 예매입니다");
     }
+
+    /** 배너는 body 바로 아래에 있어야 화면 폭을 다 쓴다. 좌석도·결제는 세로 공간과 자체 안내 때문에 뺀다. */
+    @Test
+    void 헤더가_있는_모든_템플릿에_포트폴리오_안내가_있다() throws IOException {
+        for (Resource template : new PathMatchingResourcePatternResolver()
+                .getResources("classpath:templates/**/*.html")) {
+            String html = template.getContentAsString(StandardCharsets.UTF_8);
+            String name = template.getFilename();
+            if (html.contains("fragment/header :: masthead(") && !NO_FOOTER.contains(name)) {
+                assertThat(html).as(name)
+                        .containsPattern("<body[^>]*>\\s*<aside th:replace=\"~\\{fragment/demonotice :: banner}\">");
+            }
+        }
+    }
+
+    @Test
+    void 로그인_화면에_상단_배너와_별도로_안내가_있다() throws Exception {
+        mockMvc.perform(get("/login"))
+                .andExpect(content().string(containsString("demo-notice")))
+                .andExpect(content().string(containsString("authnotice-demo")));
+    }
 }

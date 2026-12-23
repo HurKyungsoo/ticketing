@@ -28,7 +28,7 @@ class SessionTrackingTest {
     TestRestTemplate restTemplate;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/login", "/signup", "/nonexistent"})
+    @ValueSource(strings = {"/login", "/signup", "/password-reset", "/nonexistent"})
     void 처음_접속해도_링크에_세션_ID_가_붙지_않는다(String path) {
         HttpHeaders headers = new HttpHeaders();
         headers.setAccept(List.of(MediaType.TEXT_HTML));
