@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>회원 관리</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <th:block th:replace="~{fragment/head :: favicons}"></th:block>
+</head>
+<body>
+<aside th:replace="~{fragment/demonotice :: banner}"></aside>
+<div class="wrap">
+    <header th:replace="~{fragment/header :: masthead(tag='회원 관리', showAuthNav=true)}"></header>
+    <nav th:replace="~{fragment/admintabs :: tabs('members')}"></nav>
+
+    <p class="authnotice" role="status" th:if="${deletedMemberId != null}"
+       th:text="${deletedMemberId} + '번 회원과 저장된 정보를 모두 삭제했습니다.'">30번 회원과 저장된 정보를 모두 삭제했습니다.</p>
+
+    <form class="dashfilter" method="get" th:action="@{/admin/members}" role="search">
+        <label>아이디 <input type="search" name="q" th:value="${q}" autocomplete="off"></label>
+        <button type="submit">검색</button>
+    </form>
+
+    <p class="membercount" th:text="${result.total} + '명'">27명</p>
+
+    <div class="admintable-wrap" th:if="${!result.members.isEmpty()}">
+        <table class="admintable">
+            <thead>
+            <tr>
+                <th scope="col">번호</th><th scope="col">가입 방식</th><th scope="col">아이디</th>
+                <th scope="col">이메일</th><th scope="col">가입일</th>
+                <th scope="col" class="num">예매 시도</th><th scope="col" class="num">확정</th><th scope="col">마지막 예매</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="m : ${result.members}">
+                <td><a th:href="@{/admin/members/{id}(id=${m.id})}" th:text="${m.id}"
+                       th:attr="aria-label=${m.id} + '번 회원 상세'">31</a></td>
+                <td th:switch="${m.authProvider.name()}">
+                    <th:block th:case="'KAKAO'">카카오</th:block>
+                    <th:block th:case="'NAVER'">네이버</th:block>
+                    <th:block th:case="*">일반</th:block>
+                </td>
+                <td th:text="${m.loginId ?: '-'}">-</td>
+                <td th:text="${m.email ?: '-'}">-</td>
+                <td th:text="${#temporals.format(m.createdAt, 'yyyy.MM.dd HH:mm')}">2026.12.23 21:18</td>
+                <td class="num" th:text="${m.reservationCount}">1</td>
+                <td class="num" th:text="${m.confirmedCount}">0</td>
+                <td th:text="${m.lastReservedAt != null} ? ${#temporals.format(m.lastReservedAt, 'yyyy.MM.dd')} : '-'">2026.12.23</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+    <p class="dashempty" th:if="${result.members.isEmpty()}">조건에 맞는 회원이 없습니다.</p>
+
+    <nav class="adminpager" aria-label="회원 목록 페이지" th:if="${result.totalPages > 1}">
+        <a th:if="${result.page > 1}" th:href="@{/admin/members(q=${q}, page=${result.page - 1})}">이전</a>
+        <span th:text="${result.page} + ' / ' + ${result.totalPages}">1 / 2</span>
+        <a th:if="${result.page < result.totalPages}" th:href="@{/admin/members(q=${q}, page=${result.page + 1})}">다음</a>
+    </nav>
+</div>
+<footer th:replace="~{fragment/site :: footer}"></footer>
+</body>
+</html>

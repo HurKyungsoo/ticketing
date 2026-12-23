@@ -17,6 +17,7 @@
          showAuthNav=true 를 쓰는 전례가 있다(member/wishlist.html 등) — 헤더의
          검색 폼은 그 값들이 없으면 그냥 빈 채로 그려질 뿐 에러가 나지 않는다. -->
     <header th:replace="~{fragment/header :: masthead(tag='관리자 대시보드', showAuthNav=true)}"></header>
+    <nav th:replace="~{fragment/admintabs :: tabs('dashboard')}"></nav>
 
     <!-- 조회 기간과 무관한 현재 상태라 기간 선택보다 위에 둔다. -->
     <section class="syncpanel" aria-labelledby="syncTitle">

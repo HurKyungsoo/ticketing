@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* 관리자 화면 상단 탭. active 는 'dashboard' | 'members'. 생김새는 마이페이지 탭과 같다. */-->
+<nav class="mypagetabs" aria-label="관리자 메뉴" th:fragment="tabs(active)">
+    <a th:href="@{/admin/dashboard}" th:classappend="${active == 'dashboard'} ? 'active'"
+       th:attr="aria-current=${active == 'dashboard'} ? 'page' : null">대시보드</a>
+    <a th:href="@{/admin/members}" th:classappend="${active == 'members'} ? 'active'"
+       th:attr="aria-current=${active == 'members'} ? 'page' : null">회원</a>
+</nav>
+</body>
+</html>

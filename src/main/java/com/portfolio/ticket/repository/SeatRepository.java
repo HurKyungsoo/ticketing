@@ -69,4 +69,8 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
     @Modifying
     @Query("delete from Seat s where s.schedule.id = :scheduleId")
     int deleteAllByScheduleId(@Param("scheduleId") Long scheduleId);
+
+    /** 이 회원의 예매에 묶인 좌석. 잠글 순서(오름차순)대로 준다. */
+    @Query("select s.id from Seat s where s.reservation.memberId = :memberId order by s.id")
+    List<Long> findIdsByReservationMemberId(@Param("memberId") Long memberId);
 }

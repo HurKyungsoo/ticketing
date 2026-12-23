@@ -24,4 +24,11 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from Review r where r.performance.id = :performanceId")
     int deleteByPerformanceId(@Param("performanceId") Long performanceId);
+
+    /** 회원을 지울 때 함께 지운다({@link com.portfolio.ticket.service.MemberRemover}). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from Review x where x.memberId = :memberId")
+    int deleteAllByMemberId(@Param("memberId") Long memberId);
+
+    long countByMemberId(Long memberId);
 }

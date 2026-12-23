@@ -32,4 +32,29 @@
          GROUP BY DATE(m.created_at), m.auth_provider
          ORDER BY signup_date ASC
     </select>
+
+    <sql id="memberFilter">
+        WHERE m.role = 'USER'
+        <if test="keyword != null">
+           AND LOCATE(LOWER(#{keyword}), LOWER(m.login_id)) &gt; 0
+        </if>
+    </sql>
+
+    <!-- 예매를 join 하면 회원마다 행이 늘어 페이징이 틀어진다. 한 화면 분량만 idx_reservation_member 로 센다. -->
+    <select id="selectMembers" resultType="com.portfolio.ticket.mapper.dto.MemberListRow">
+        SELECT m.id, m.login_id, m.email, m.auth_provider, m.created_at,
+               (SELECT COUNT(*) FROM reservation r WHERE r.member_id = m.id) AS reservation_count,
+               (SELECT COUNT(*) FROM reservation r
+                 WHERE r.member_id = m.id AND r.status = 'CONFIRMED') AS confirmed_count,
+               (SELECT MAX(r.created_at) FROM reservation r WHERE r.member_id = m.id) AS last_reserved_at
+          FROM member m
+        <include refid="memberFilter"/>
+         ORDER BY m.id DESC
+         LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countMembers" resultType="long">
+        SELECT COUNT(*) FROM member m
+        <include refid="memberFilter"/>
+    </select>
 </mapper>

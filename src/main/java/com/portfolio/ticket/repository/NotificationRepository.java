@@ -2,6 +2,7 @@ package com.portfolio.ticket.repository;
 
 import com.portfolio.ticket.domain.Notification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -43,4 +44,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     int deleteByPerformanceId(@Param("performanceId") Long performanceId);
 
     boolean existsByScheduleId(Long scheduleId);
+
+    /** 회원을 지울 때 함께 지운다({@link com.portfolio.ticket.service.MemberRemover}). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from Notification x where x.memberId = :memberId")
+    int deleteAllByMemberId(@Param("memberId") Long memberId);
+
+    long countByMemberId(Long memberId);
 }

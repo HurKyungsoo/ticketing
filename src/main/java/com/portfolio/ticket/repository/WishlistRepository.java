@@ -44,4 +44,11 @@ public interface WishlistRepository extends JpaRepository<Wishlist, Long> {
 
     /** 이 공연을 찜해 둔 사람들. 회차가 열렸을 때 알림 대상을 찾는 데 쓴다. */
     List<Wishlist> findByPerformanceId(Long performanceId);
+
+    /** 회원을 지울 때 함께 지운다({@link com.portfolio.ticket.service.MemberRemover}). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from Wishlist x where x.memberId = :memberId")
+    int deleteAllByMemberId(@Param("memberId") Long memberId);
+
+    long countByMemberId(Long memberId);
 }
