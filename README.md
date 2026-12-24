@@ -635,7 +635,7 @@ docker compose up --build
 
 ### 완료한 작업
 
-항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 159건).
+항목별로 왜 그렇게 했는지, 무엇을 겪었는지, 어떻게 검증했는지는 [작업 기록](docs/work-log.md)에 그대로 남겨 두었다. 여기는 분류별 한 줄 목록이다 (총 160건).
 
 <details><summary><b>예매·동시성</b> (10)</summary>
 
@@ -715,7 +715,7 @@ docker compose up --build
 
 </details>
 
-<details><summary><b>공연 찾기 (홈·목록·검색)</b> (25)</summary>
+<details><summary><b>공연 찾기 (홈·목록·검색)</b> (26)</summary>
 
 - 목록 카드 위계 정리
 - 요일 필터 + 회차 축 통일
@@ -742,6 +742,7 @@ docker compose up --build
 - 홈 화면 좁은 폭에서 장르 칩 가로 스크롤
 - 주변 공연 찾기 반경을 5km 고정에서 단계적 확장으로
 - 목록 카드에 가격 표시
+- 홈 「곧 막을 내려요」가 오늘 하루짜리 공연으로만 채워지던 문제
 
 </details>
 
