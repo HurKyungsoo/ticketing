@@ -119,8 +119,18 @@
     -->
     <sql id="orderBy">
         <choose>
+            <!--
+                마감 임박순. 종료일만 보면 오늘 하루만 하는 공연이 맨 위를 다 차지해
+                "곧 막을 내리는" 공연이 안 보인다. 이틀 이상 이어지고 14일 안에 끝나며
+                아직 볼 회차가 남은 공연을 먼저 세우고, 나머지는 종전대로 종료일 순이다.
+                걸러내지 않고 순서만 바꾸므로 목록 건수는 그대로다.
+            -->
             <when test="f.sort == 'closing'">
-                ORDER BY (CASE WHEN p.end_date IS NULL THEN 1 ELSE 0 END) ASC,
+                ORDER BY (CASE WHEN p.start_date &lt; p.end_date
+                                AND p.end_date &gt;= #{f.today}
+                                AND p.end_date &lt;= #{f.closingUntil}
+                                AND <include refid="nextShowAt"/> IS NOT NULL THEN 0 ELSE 1 END) ASC,
+                         (CASE WHEN p.end_date IS NULL THEN 1 ELSE 0 END) ASC,
                          p.end_date ASC, p.id ASC
             </when>
             <when test="f.sort == 'newest'">

@@ -49,4 +49,9 @@ public class PerformanceFilter {
     private String sort;
     private Integer offset;
     private Integer limit;
+
+    /** 마감 임박순에서 "곧 끝나는 공연"으로 치는 마지막 종료일. */
+    public LocalDate getClosingUntil() {
+        return today == null ? null : today.plusDays(14);
+    }
 }

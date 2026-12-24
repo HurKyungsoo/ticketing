@@ -108,6 +108,39 @@ class HomePageTest {
         assertThat(titles("upcoming")).containsExactly("어제개막", "오늘개막", "장기공연");
     }
 
+    @DisplayName("마감 임박순은 곧 끝나는 여러 날 공연이 오늘 하루짜리보다 먼저다")
+    @Test
+    void closingPutsEndingRunsBeforeOneDayShows() {
+        LocalDateTime tomorrow = LocalDateTime.now().plusDays(1);
+        closing("하루짜리", LocalDate.now(), LocalDate.now(), tomorrow);
+        closing("열흘남음", LocalDate.now().minusDays(30), LocalDate.now().plusDays(10), tomorrow);
+        closing("이틀남음", LocalDate.now().minusDays(30), LocalDate.now().plusDays(2), tomorrow);
+        closing("한참남음", LocalDate.now().minusDays(30), LocalDate.now().plusDays(60), tomorrow);
+
+        assertThat(titles("closing")).containsExactly("이틀남음", "열흘남음", "하루짜리", "한참남음");
+    }
+
+    private void closing(String title, LocalDate start, LocalDate end, LocalDateTime showAt) {
+        Performance performance = performanceRepository.save(Performance.builder()
+                .externalId("CLOSE-" + title + "-" + System.nanoTime())
+                .sourceType(SourceType.KOPIS)
+                .title(title)
+                .category(PerformanceCategory.PLAY)
+                .venue("테스트홀")
+                .region("서울특별시")
+                .startDate(start)
+                .endDate(end)
+                .totalSeatCount(100)
+                .basePrice(50_000)
+                .build());
+        scheduleRepository.save(PerformanceSchedule.builder()
+                .performance(performance)
+                .showAt(showAt)
+                .totalSeats(100)
+                .remainingSeats(100)
+                .build());
+    }
+
     /**
      * 남은 회차가 없는 공연. 기간 필터에는 걸리지만(그 달에 회차가 있었다) 이제 볼 수는
      * 없으므로 맨 뒤로 보낸다. NULL 순서는 H2 와 MariaDB 가 기본 동작이 달라 매퍼가
