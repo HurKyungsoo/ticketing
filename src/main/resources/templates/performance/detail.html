@@ -258,6 +258,8 @@
                         }
                         // 접을 만큼 길지 않으면 버튼 없이 다 보여 준다.
                         function unfoldIfShort() {
+                            // 펼친 상태에서는 높이가 늘 같아 "짧다"로 보인다. 접혀 있을 때만 판단한다.
+                            if (!box.classList.contains('is-folded')) return;
                             var loaded = Array.prototype.every.call(box.querySelectorAll('img'), function (i) { return i.complete; });
                             if (loaded && box.scrollHeight <= box.clientHeight + 1) {
                                 box.classList.remove('is-folded');
